@@ -1,0 +1,53 @@
+# =====================================================================
+# Сервисы:
+#   api   — FastAPI на :8000 (отдаёт index.html и /api/excursions)
+#   admin — Streamlit на :8501 (защищён логином/паролем из .env)
+#
+# Общие volumes:
+#   ./data    — SQLite-файл; не теряется при пересоздании контейнера
+#   ./secrets — credentials.json для Google Calendar (read-only)
+#   .         — bind-mount исходников для горячей перезагрузки в dev
+# =====================================================================
+
+services:
+  api:
+    build: .
+    container_name: ivalga-api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+      - ./secrets:/app/secrets:ro
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /app/data/ivalga.db
+      GOOGLE_CREDENTIALS_PATH: /app/secrets/credentials.json
+    restart: unless-stopped
+
+  admin:
+    build: .
+    container_name: ivalga-admin
+    command: >
+      streamlit run app/admin.py
+      --server.address=0.0.0.0
+      --server.port=8501
+      --browser.gatherUsageStats=false
+    ports:
+      - "8501:8501"
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+      - ./secrets:/app/secrets:ro
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /app/data/ivalga.db
+      GOOGLE_CREDENTIALS_PATH: /app/secrets/credentials.json
+    depends_on:
+      - api
+    restart: unless-stopped

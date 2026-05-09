@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- title и description будут перезаписаны из static/content.json при загрузке -->
+    <title>Иволга— авторские экскурсии по городу</title>
+    <meta id="metaDescription" name="description" content="Авторские экскурсии по архитектуре, искусству и культурным маршрутам города. Календарь постоянных и временных выставок.">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter + Cormorant -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind theme extension -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Cormorant Garamond', 'serif'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            color: #1f2937;
+        }
+        .font-display {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-up { animation: fadeUp 0.8s ease-out both; }
+
+        /* Аккуратный отступ под sticky-шапку при скролле к якорю */
+        section[id] { scroll-margin-top: 88px; }
+
+        /* Скроллбар страницы */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #fafaf9; }
+        ::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
+
+        /* Карусель экскурсий: прячем горизонтальный скроллбар трека */
+        .tours-scroll {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tours-scroll::-webkit-scrollbar { display: none; }
+
+        /* Активная точка-индикатор карусели */
+        .tour-dot {
+            width: 8px; height: 8px; border-radius: 9999px;
+            background: #d6d3d1; transition: all 0.25s ease;
+        }
+        .tour-dot.is-active { width: 24px; background: #065f46; }
+    </style>
+</head>
+<body class="bg-stone-50 text-gray-800">
+
+    <!-- =========================== -->
+    <!-- HEADER / Навигация            -->
+    <!-- =========================== -->
+    <header class="sticky top-0 z-50 bg-stone-50/85 backdrop-blur-md border-b border-stone-200">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10">
+            <div class="flex items-center justify-between py-5">
+                <!-- Логотип / Имя (заполняется из content.json) -->
+                <a href="#top" class="flex items-center gap-3 group">
+                    <img id="headerLogo" src="/images/logo.jpg" alt="Иволга"
+                         class="w-10 h-10 rounded-full object-cover bg-emerald-800 ring-1 ring-stone-200 group-hover:ring-emerald-700 transition-all">
+                    <span data-content="header.logoTitle" class="font-display text-xl md:text-2xl text-emerald-900">Иволга</span>
+                </a>
+
+                <!-- Десктопная навигация (заполняется из content.json по data-nav-target) -->
+                <nav data-nav-target="header" class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
+                    <!-- ссылки и CTA рендерятся JS -->
+                </nav>
+
+                <!-- Мобильный гамбургер -->
+                <button id="mobileMenuBtn" class="md:hidden p-2 text-emerald-900" aria-label="Меню">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Мобильное меню (заполняется из content.json) -->
+            <nav id="mobileMenu" data-nav-target="mobile" class="hidden md:hidden pb-6 flex-col gap-2 text-base text-gray-700">
+                <!-- ссылки рендерятся JS -->
+            </nav>
+        </div>
+    </header>
+
+    <!-- =========================== -->
+    <!-- 0. INTRO / Про Иволгу         -->
+    <!-- =========================== -->
+    <section id="intro" class="bg-stone-50">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 pt-14 lg:pt-20 pb-2">
+            <div class="bg-emerald-900 text-stone-50 rounded-3xl p-8 md:p-12 lg:p-14 relative overflow-hidden">
+                <!-- Декоративная плашка-силуэт иволги -->
+                <svg class="absolute -right-10 -bottom-10 w-72 h-72 text-emerald-800 opacity-40 hidden md:block" viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
+                    <path d="M40 110 Q80 60 130 70 Q170 78 180 50 Q175 95 145 115 Q120 130 95 125 Q70 122 55 140 Q45 130 40 110 Z"/>
+                    <circle cx="170" cy="60" r="4" fill="#fafaf9"/>
+                </svg>
+                <div class="relative max-w-3xl">
+                    <span data-content="intro.badge" class="inline-block bg-stone-50/15 text-stone-50 text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-5">Про Иволгу</span>
+                    <h1 data-content-html="intro.titleHtml" class="font-display text-4xl md:text-5xl lg:text-6xl leading-tight mb-6">Городской портал <br>о&nbsp;живом искусстве</h1>
+                    <p data-content-html="intro.leadHtml" class="text-lg text-stone-200 leading-relaxed mb-4"></p>
+                    <p data-content-html="intro.subHtml" class="text-base text-stone-300 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- 1. PERMANENT / Постоянные     -->
+    <!-- =========================== -->
+    <section id="permanent" class="bg-stone-50">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-28">
+
+            <div class="max-w-3xl mb-14 fade-up">
+                <span data-content="permanent.badge" class="inline-block bg-emerald-800/10 text-emerald-800 text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-5"></span>
+                <h1 data-content="permanent.title" class="font-display text-4xl md:text-5xl lg:text-6xl text-emerald-900 leading-tight mb-5"></h1>
+                <p data-content="permanent.description" class="text-lg text-gray-600 leading-relaxed"></p>
+            </div>
+
+            <!-- Переключатель: Главное / Ещё больше -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <div class="inline-flex bg-white border border-stone-200 rounded-full p-1 shadow-sm" role="tablist" aria-label="Режим отображения">
+                    <button data-permanent-mode="main" type="button" data-content="permanent.modeMainLabel" class="permanent-mode-btn px-5 py-2 text-sm font-medium rounded-full transition-colors bg-emerald-800 text-white"></button>
+                    <button data-permanent-mode="more" type="button" data-content="permanent.modeMoreLabel" class="permanent-mode-btn px-5 py-2 text-sm font-medium rounded-full transition-colors text-gray-600 hover:text-emerald-900"></button>
+                </div>
+                <span class="text-sm text-gray-500" id="permanentCount"></span>
+            </div>
+
+            <!-- Состояния загрузки/ошибки -->
+            <div id="permanentLoading" data-content="permanent.loadingText" class="text-center text-gray-500 py-16"></div>
+            <div id="permanentError"   data-content="permanent.errorText"   class="hidden text-center text-rose-700 py-16"></div>
+
+            <!-- Контейнеры с карточками — рендерятся JS из /api/permanent -->
+            <div id="permanentMain" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8"></div>
+            <div id="permanentMore" class="hidden bg-white rounded-3xl border border-stone-200 shadow-sm divide-y divide-stone-200 overflow-hidden"></div>
+
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- 2. TEMPORARY / Временные      -->
+    <!-- =========================== -->
+    <section id="temporary" class="bg-white border-y border-stone-200">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-28">
+
+            <div class="max-w-3xl mb-14">
+                <span data-content="temporary.badge" class="inline-block bg-orange-500/10 text-orange-700 text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-5"></span>
+                <h2 data-content="temporary.title" class="font-display text-4xl md:text-5xl text-emerald-900 leading-tight mb-5"></h2>
+                <p data-content="temporary.description" class="text-lg text-gray-600 leading-relaxed"></p>
+            </div>
+
+            <!-- Переключатель: Топ-3 / Все -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-10">
+                <div class="inline-flex bg-stone-50 border border-stone-200 rounded-full p-1" role="tablist" aria-label="Объём подборки">
+                    <button data-temporary-mode="top" type="button" data-content="temporary.modeTopLabel" class="temporary-mode-btn px-5 py-2 text-sm font-medium rounded-full transition-colors bg-emerald-800 text-white"></button>
+                    <button data-temporary-mode="all" type="button" data-content="temporary.modeAllLabel" class="temporary-mode-btn px-5 py-2 text-sm font-medium rounded-full transition-colors text-gray-600 hover:text-emerald-900"></button>
+                </div>
+                <span class="text-sm text-gray-500" id="temporaryCount"></span>
+            </div>
+
+            <!-- Состояния загрузки/ошибки -->
+            <div id="temporaryLoading" data-content="temporary.loadingText" class="text-center text-gray-500 py-16"></div>
+            <div id="temporaryError"   data-content="temporary.errorText"   class="hidden text-center text-rose-700 py-16"></div>
+
+            <!-- Режим: ТОП-3 — крупные карточки (рендерится JS из /api/temporary?top=true) -->
+            <div id="temporaryTop" class="hidden grid gap-10 lg:gap-14"></div>
+
+            <!-- Режим: ВСЕ — компактный список -->
+            <div id="temporaryAll" class="hidden bg-stone-50 rounded-3xl border border-stone-200 divide-y divide-stone-200 overflow-hidden"></div>
+
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- 3. TOURS / Расписание         -->
+    <!-- =========================== -->
+    <section id="tours" class="bg-stone-50">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-28">
+
+            <div class="max-w-3xl mb-14">
+                <span data-content="tours.badge" class="inline-block bg-emerald-800/10 text-emerald-800 text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-5"></span>
+                <h2 data-content="tours.title" class="font-display text-4xl md:text-5xl text-emerald-900 leading-tight mb-5"></h2>
+                <p data-content="tours.description" class="text-lg text-gray-600 leading-relaxed"></p>
+            </div>
+
+            <!-- Карусель экскурсий: 3 в ряд на десктопе, свайпы на мобильном -->
+            <div class="relative mb-20">
+
+                <!-- Кнопки навигации (только на десктопе) -->
+                <button id="toursPrev" type="button" aria-label="Предыдущая экскурсия"
+                        class="hidden lg:flex absolute -left-5 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-white border border-stone-200 shadow-md items-center justify-center text-emerald-900 hover:bg-emerald-800 hover:text-white hover:border-emerald-800 transition-colors">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button id="toursNext" type="button" aria-label="Следующая экскурсия"
+                        class="hidden lg:flex absolute -right-5 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-white border border-stone-200 shadow-md items-center justify-center text-emerald-900 hover:bg-emerald-800 hover:text-white hover:border-emerald-800 transition-colors">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </button>
+
+                <!-- Дорожка карусели (горизонтальный скролл + scroll-snap) -->
+                <div id="toursTrack" class="tours-scroll flex gap-6 lg:gap-8 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-4 -mx-6 px-6 lg:mx-0 lg:px-0">
+
+                    <!-- Карточки заполняются JS из /api/excursions; тексты состояний — из content.json -->
+                    <div id="toursLoading" data-content="tours.loadingText" class="w-full text-center text-gray-500 py-16"></div>
+                    <div id="toursError" data-content="tours.errorText" class="hidden w-full text-center text-rose-700 py-16"></div>
+                    <div id="toursEmpty" data-content="tours.emptyText" class="hidden w-full text-center text-gray-500 py-16"></div>
+                </div>
+
+                <!-- Точки-индикаторы (заполняются JS) -->
+                <div id="toursDots" class="flex justify-center items-center gap-2 mt-6"></div>
+
+                <!-- Подсказка про свайп для мобильного -->
+                <p data-content="tours.swipeHint" class="text-center text-xs text-gray-400 mt-3 lg:hidden"></p>
+            </div>
+
+            <!-- Месячная сетка-календарь экскурсий (Vanilla JS) -->
+            <div class="bg-white rounded-3xl border border-stone-200 shadow-sm p-5 md:p-8 lg:p-10">
+                <div class="flex items-center justify-between mb-6 md:mb-8">
+                    <div>
+                        <h3 id="calendarTitle" class="font-display text-2xl md:text-3xl text-emerald-900"></h3>
+                        <p data-content="tours.calendarHint" class="text-sm text-gray-500 mt-1"></p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="prevMonth" aria-label="Предыдущий месяц" class="w-10 h-10 rounded-full border border-stone-200 flex items-center justify-center text-emerald-900 hover:bg-emerald-800 hover:text-white hover:border-emerald-800 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <button id="nextMonth" aria-label="Следующий месяц" class="w-10 h-10 rounded-full border border-stone-200 flex items-center justify-center text-emerald-900 hover:bg-emerald-800 hover:text-white hover:border-emerald-800 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="weekdays" class="grid grid-cols-7 gap-1 md:gap-2 mb-2"></div>
+                <div id="calendarGrid" class="grid grid-cols-7 gap-1 md:gap-2"></div>
+
+                <div class="mt-8 pt-6 border-t border-stone-200 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-gray-600">
+                    <span data-content="tours.calendarLegendLabel" class="font-medium"></span>
+                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-rose-700"></span><span data-content="tours.calendarLegendItem"></span></div>
+                    <span data-content-html="tours.calendarLegendSourceHtml" class="text-gray-400"></span>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- 4. ABOUT / Об авторе          -->
+    <!-- =========================== -->
+    <section id="about" class="bg-white border-t border-stone-200">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-28">
+            <div class="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+
+                <!-- Фото -->
+                <div class="order-1">
+                    <div class="relative">
+                        <div class="absolute -inset-4 bg-emerald-800/10 rounded-3xl -rotate-2"></div>
+                        <img id="authorImage" src="images/author.svg"
+                             alt="Иволга — портрет"
+                             class="relative w-full h-[460px] md:h-[560px] object-cover rounded-3xl shadow-xl">
+                        <div class="absolute -bottom-6 -left-6 bg-stone-50 rounded-2xl shadow-lg p-5 max-w-[220px] hidden md:block">
+                            <div data-content-html="about.stat.value" class="text-3xl font-display text-emerald-900"></div>
+                            <div data-content-html="about.stat.label" class="text-sm text-gray-500 mt-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Текст -->
+                <div class="order-2">
+                    <span data-content="about.badge" class="inline-block bg-emerald-800/10 text-emerald-800 text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-5"></span>
+                    <h2 data-content-html="about.titleHtml" class="font-display text-4xl md:text-5xl text-emerald-900 mb-6 leading-tight"></h2>
+                    <div data-content-paragraphs="about.paragraphs" class="space-y-5 mb-8 text-lg text-gray-600 leading-relaxed">
+                        <!-- абзацы рендерятся JS из массива about.paragraphs -->
+                    </div>
+
+                    <!-- CTA + соцсети -->
+                    <div class="flex flex-wrap items-center gap-4 mb-8">
+                        <a id="aboutCta" href="#" class="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-medium px-7 py-4 rounded-full transition-colors shadow-md hover:shadow-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+                            </svg>
+                            <span data-content="about.ctaLabel"></span>
+                        </a>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <span data-content="about.socialsLabel" class="text-sm text-gray-500 mr-2"></span>
+                        <div data-socials-target="about" class="flex items-center gap-3">
+                            <!-- иконки соцсетей рендерятся JS из content.json → social.* -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- CTA / Контакт                 -->
+    <!-- =========================== -->
+    <section id="contact" class="bg-emerald-900 text-stone-50">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-24 text-center">
+            <h2 data-content="contact.title" class="font-display text-4xl md:text-5xl mb-6"></h2>
+            <p data-content="contact.description" class="text-lg text-stone-200 max-w-2xl mx-auto mb-10"></p>
+            <a id="contactCta" href="#" class="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-medium px-8 py-4 rounded-full transition-colors shadow-md hover:shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+                <span data-content="contact.ctaLabel"></span>
+            </a>
+        </div>
+    </section>
+
+    <!-- =========================== -->
+    <!-- FOOTER                        -->
+    <!-- =========================== -->
+    <footer class="bg-stone-100 border-t border-stone-200">
+        <div class="max-w-7xl mx-auto px-6 lg:px-10 py-12">
+            <div class="grid md:grid-cols-3 gap-10 mb-10">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span data-content="footer.logoLetter" class="w-9 h-9 rounded-full bg-emerald-800 flex items-center justify-center text-stone-50 font-display"></span>
+                        <span data-content="footer.logoTitle" class="font-display text-xl text-emerald-900"></span>
+                    </div>
+                    <p data-content="footer.tagline" class="text-sm text-gray-600 leading-relaxed"></p>
+                </div>
+                <div>
+                    <h4 data-content="footer.navTitle" class="text-sm font-semibold text-emerald-900 uppercase tracking-wider mb-4"></h4>
+                    <ul data-list-target="footer.nav" class="space-y-2 text-sm text-gray-600">
+                        <!-- ссылки рендерятся JS -->
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-content="footer.contactsTitle" class="text-sm font-semibold text-emerald-900 uppercase tracking-wider mb-4"></h4>
+                    <div data-socials-target="footer" class="flex items-center gap-3 mb-4">
+                        <!-- иконки рендерятся JS -->
+                    </div>
+                    <ul data-socials-list class="space-y-2 text-sm text-gray-600">
+                        <!-- текстовые ссылки на соцсети рендерятся JS -->
+                    </ul>
+                </div>
+            </div>
+            <div id="footerCopyright" class="pt-6 border-t border-stone-200 text-center text-sm text-gray-500"></div>
+        </div>
+    </footer>
+
+    <!-- =========================== -->
+    <!-- JavaScript                    -->
+    <!-- =========================== -->
+    <script>
+        /* ============================================================
+         * Иволга · фронт
+         * --------------------------------------------------------------
+         * boot()
+         *   ├── content.json  → applyContent() (тексты, навигация, соцсети)
+         *   ├── /api/permanent     → renderPermanent()
+         *   ├── /api/temporary     → renderTemporary()
+         *   └── /api/excursions    → renderTours() + renderCalendar()
+         * ============================================================ */
+
+        // ---------- Конфигурация ----------
+        const CONTENT_URL  = '/static/content.json';
+        const PERM_URL     = '/api/permanent';
+        const TEMP_URL     = '/api/temporary';
+        const EXC_URL      = '/api/excursions';
+
+        const COLOR_EXCURSION = 'bg-rose-700 text-white';   // Авторская экскурсия
+        const COLOR_TEMPORARY = 'bg-orange-500 text-white'; // Любое временное событие
+
+        const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+        const SHORT_MONTHS = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+        const WEEKDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+
+        // SVG-иконки для соцсетей
+        const SOCIAL_ICONS = {
+            telegram: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>',
+            vk:       '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12.785 16.241s.288-.032.435-.193c.135-.148.131-.425.131-.425s-.019-1.302.582-1.494c.593-.19 1.354 1.264 2.16 1.823.61.422 1.073.33 1.073.33l2.156-.03s1.128-.07.593-.957c-.044-.073-.312-.66-1.61-1.864-1.357-1.262-1.176-1.057.46-3.245.998-1.332 1.397-2.146 1.272-2.495-.119-.332-.85-.244-.85-.244l-2.43.015s-.18-.024-.314.056c-.13.078-.215.262-.215.262s-.385 1.027-.9 1.9c-1.082 1.844-1.515 1.94-1.692 1.826-.412-.266-.31-1.075-.31-1.65 0-1.797.273-2.546-.53-2.74-.267-.064-.464-.107-1.146-.114-.876-.009-1.617.003-2.037.208-.279.137-.494.443-.363.46.162.022.529.1.724.365.252.343.243 1.114.243 1.114s.145 2.121-.337 2.385c-.331.181-.785-.188-1.75-1.86-.494-.857-.867-1.804-.867-1.804s-.072-.176-.2-.27c-.155-.114-.371-.15-.371-.15l-2.31.015s-.347.01-.474.16c-.114.135-.01.413-.01.413s1.81 4.232 3.858 6.365c1.88 1.955 4.016 1.827 4.016 1.827h.965z"/></svg>',
+            // MAX (мессенджер) — простой геометрический «M» без официального логотипа
+            max:      '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h3.4L12 13.2 17.6 5H21v14h-3V10.6L13 18h-2L6 10.6V19H3z"/></svg>',
+        };
+
+        // ---------- Состояние ----------
+        let CONTENT = {};
+        let allPermanent = [];
+        let allTemporary = [];
+        let allExcursions = [];
+        const today = new Date();
+        let viewYear = today.getFullYear();
+        let viewMonth = today.getMonth();
+
+        // ---------- Утилиты ----------
+        function get(obj, path) {
+            return path.split('.').reduce((acc, k) => acc?.[k], obj);
+        }
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+        function safeUrl(u) {
+            // Если ссылка пустая — возвращаем "#" (заглушка), чтобы не было битых якорей
+            return (u && String(u).trim()) ? escapeHtml(u) : '#';
+        }
+        function formatCardDate(iso) {
+            const d = new Date(iso);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} · ${hh}:${mm}`;
+        }
+        async function fetchJson(url, fallback = null) {
+            try {
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return await res.json();
+            } catch (err) {
+                console.error('Не удалось загрузить', url, err);
+                return fallback;
+            }
+        }
+
+        /* ============================================================
+         * applyContent — раскладывает content.json по DOM
+         * ============================================================ */
+        function applyContent(c) {
+            if (c.site?.title) document.title = c.site.title;
+            const metaDesc = document.getElementById('metaDescription');
+            if (metaDesc && c.site?.description) metaDesc.setAttribute('content', c.site.description);
+
+            document.querySelectorAll('[data-content]').forEach(el => {
+                const v = get(c, el.dataset.content);
+                if (typeof v === 'string') el.textContent = v;
+            });
+            document.querySelectorAll('[data-content-html]').forEach(el => {
+                const v = get(c, el.dataset.contentHtml);
+                if (typeof v === 'string') el.innerHTML = v;
+            });
+            document.querySelectorAll('[data-content-paragraphs]').forEach(el => {
+                const arr = get(c, el.dataset.contentParagraphs);
+                if (!Array.isArray(arr)) return;
+                el.innerHTML = arr.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+            });
+
+            // Шапка / мобильное меню
+            renderHeaderNav('header', c.header);
+            renderHeaderNav('mobile', c.header);
+
+            // Футер: nav-список и соцсети
+            const footerNav = document.querySelector('[data-list-target="footer.nav"]');
+            if (footerNav && Array.isArray(c.footer?.nav)) {
+                footerNav.innerHTML = c.footer.nav.map(link =>
+                    `<li><a href="${safeUrl(link.href)}" class="hover:text-emerald-800">${escapeHtml(link.label)}</a></li>`
+                ).join('');
+            }
+            renderSocials('about',  c.social, 'icons');
+            renderSocials('footer', c.social, 'icons');
+            renderSocialList(c.social);
+
+            // Копирайт
+            const copy = document.getElementById('footerCopyright');
+            if (copy && c.footer?.copyrightTemplate) {
+                copy.textContent = c.footer.copyrightTemplate.replace('{year}', new Date().getFullYear());
+            }
+
+            // CTA кнопки
+            const aboutCta = document.getElementById('aboutCta');
+            if (aboutCta && c.about?.ctaHref) aboutCta.setAttribute('href', c.about.ctaHref);
+            const contactCta = document.getElementById('contactCta');
+            if (contactCta && c.contact?.ctaHref) contactCta.setAttribute('href', c.contact.ctaHref);
+
+            const authorImg = document.getElementById('authorImage');
+            if (authorImg && c.about?.imageAlt) authorImg.setAttribute('alt', c.about.imageAlt);
+
+            // Логотип в шапке
+            const headerLogo = document.getElementById('headerLogo');
+            if (headerLogo && c.header?.logoImage) headerLogo.setAttribute('src', c.header.logoImage);
+            if (headerLogo && c.header?.logoTitle) headerLogo.setAttribute('alt', c.header.logoTitle);
+        }
+
+        function renderHeaderNav(target, header) {
+            const nav = document.querySelector(`[data-nav-target="${target}"]`);
+            if (!nav || !header) return;
+            const isMobile = target === 'mobile';
+            const linkClass = isMobile
+                ? 'block py-2 hover:text-emerald-800'
+                : 'hover:text-emerald-800 transition-colors';
+            const ctaClass = isMobile
+                ? 'block bg-orange-500 hover:bg-orange-600 text-white px-5 py-3 rounded-full text-center transition-colors mt-2'
+                : 'bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-full transition-colors shadow-sm';
+            const links = (header.nav || []).map(item =>
+                `<a href="${safeUrl(item.href)}" class="${linkClass}">${escapeHtml(item.label)}</a>`
+            ).join('');
+            const cta = `<a href="${safeUrl(header.ctaHref || '#contact')}" class="${ctaClass}">${escapeHtml(header.ctaLabel || '')}</a>`;
+            nav.innerHTML = links + cta;
+        }
+
+        function renderSocials(target, social) {
+            const wrap = document.querySelector(`[data-socials-target="${target}"]`);
+            if (!wrap || !social) return;
+            const order = ['telegram', 'vk', 'max'];
+            wrap.innerHTML = order.filter(k => social[k]?.url).map(k => {
+                const item = social[k];
+                const icon = SOCIAL_ICONS[item.iconKey || k] || '';
+                return `<a href="${safeUrl(item.url)}" target="_blank" rel="noopener"
+                    aria-label="${escapeHtml(item.label || k)}"
+                    class="w-11 h-11 rounded-full bg-white border border-stone-200 flex items-center justify-center text-emerald-800 hover:bg-emerald-800 hover:text-white hover:border-emerald-800 transition-colors">${icon}</a>`;
+            }).join('');
+        }
+
+        function renderSocialList(social) {
+            const list = document.querySelector('[data-socials-list]');
+            if (!list || !social) return;
+            const order = ['telegram', 'vk', 'max'];
+            list.innerHTML = order.filter(k => social[k]?.url).map(k => {
+                const item = social[k];
+                return `<li><a href="${safeUrl(item.url)}" target="_blank" rel="noopener" class="hover:text-emerald-800">${escapeHtml(item.label || k)}</a></li>`;
+            }).join('');
+        }
+
+        /* ============================================================
+         * Постоянные выставки
+         * ============================================================ */
+        function permCardHtml(item, isMain) {
+            const orgUrl = safeUrl(item.organization_url);
+            const mapUrl = item.map_url || '';
+            const mapLabel = escapeHtml(CONTENT.permanent?.mapLinkLabel || 'На карте');
+            const img = item.image_url || '';
+            const titleHref = orgUrl;
+
+            if (isMain) {
+                return `
+                    <article class="group bg-white rounded-2xl overflow-hidden border border-stone-200 hover:shadow-xl transition-all duration-300 flex flex-col">
+                        ${img ? `<div class="relative h-48 overflow-hidden bg-stone-100">
+                            <img src="${escapeHtml(img)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        </div>` : ''}
+                        <div class="p-6 flex flex-col flex-1">
+                            <div class="text-xs uppercase tracking-wider text-emerald-800 mb-2">${escapeHtml(item.organization)}</div>
+                            <h3 class="font-display text-xl text-emerald-900 leading-tight mb-2">
+                                <a href="${titleHref}" target="_blank" rel="noopener" class="hover:text-emerald-700">${escapeHtml(item.title)}</a>
+                            </h3>
+                            <div class="text-sm text-gray-500 mb-4">${escapeHtml(item.schedule || '')}</div>
+                            <div class="text-sm text-gray-500 mb-4 flex-1">${escapeHtml(item.address || '')}</div>
+                            <div class="mt-auto pt-3 border-t border-stone-200 flex items-center justify-between text-sm">
+                                ${mapUrl
+                                    ? `<a href="${safeUrl(mapUrl)}" target="_blank" rel="noopener" class="text-emerald-800 hover:text-emerald-700 inline-flex items-center gap-1">
+                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                            ${mapLabel}
+                                        </a>`
+                                    : '<span></span>'}
+                                <a href="${titleHref}" target="_blank" rel="noopener" class="text-gray-400 hover:text-emerald-800">→</a>
+                            </div>
+                        </div>
+                    </article>`;
+            }
+            // «Ещё больше» — компактная строка
+            return `
+                <a href="${titleHref}" target="_blank" rel="noopener" class="block px-6 py-5 lg:px-8 lg:py-6 hover:bg-stone-50 transition-colors group">
+                    <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+                        <div class="md:w-1/3">
+                            <div class="text-xs uppercase tracking-wider text-emerald-800 mb-1">${escapeHtml(item.organization)}</div>
+                            <h3 class="font-display text-xl text-emerald-900 leading-tight group-hover:text-emerald-700">${escapeHtml(item.title)}</h3>
+                        </div>
+                        <div class="md:w-1/3 text-sm text-gray-600">${escapeHtml(item.schedule || '')}</div>
+                        <div class="md:w-1/3 flex items-center justify-between gap-4">
+                            <span class="text-sm text-gray-500">${escapeHtml(item.address || '')}</span>
+                            ${item.map_url
+                                ? `<a href="${safeUrl(item.map_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-emerald-800 hover:text-emerald-700 text-xs whitespace-nowrap">${mapLabel}</a>`
+                                : ''}
+                        </div>
+                    </div>
+                </a>`;
+        }
+
+        function renderPermanent() {
+            const loadingEl = document.getElementById('permanentLoading');
+            const errorEl   = document.getElementById('permanentError');
+            const mainEl    = document.getElementById('permanentMain');
+            const moreEl    = document.getElementById('permanentMore');
+            const countEl   = document.getElementById('permanentCount');
+
+            loadingEl.classList.add('hidden');
+
+            if (!Array.isArray(allPermanent)) {
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            const top = allPermanent.filter(x => x.is_top);
+            const more = allPermanent.filter(x => !x.is_top);
+
+            mainEl.innerHTML = top.length
+                ? top.map(x => permCardHtml(x, true)).join('')
+                : `<div class="col-span-full text-center text-gray-500 py-12">${escapeHtml(CONTENT.permanent?.emptyTopText || '')}</div>`;
+            moreEl.innerHTML = more.length
+                ? more.map(x => permCardHtml(x, false)).join('')
+                : `<div class="text-center text-gray-500 py-12">${escapeHtml(CONTENT.permanent?.emptyMoreText || '')}</div>`;
+
+            mainEl.classList.remove('hidden'); // активная вкладка по умолчанию
+
+            countEl.textContent = `${allPermanent.length} экспозиций`;
+        }
+
+        function setupPermanentToggle() {
+            const mainEl = document.getElementById('permanentMain');
+            const moreEl = document.getElementById('permanentMore');
+            document.querySelectorAll('.permanent-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.permanentMode;
+                    document.querySelectorAll('.permanent-mode-btn').forEach(b => {
+                        const active = b.dataset.permanentMode === mode;
+                        b.classList.toggle('bg-emerald-800', active);
+                        b.classList.toggle('text-white', active);
+                        b.classList.toggle('text-gray-600', !active);
+                        b.classList.toggle('hover:text-emerald-900', !active);
+                    });
+                    mainEl.classList.toggle('hidden', mode !== 'main');
+                    moreEl.classList.toggle('hidden', mode !== 'more');
+                });
+            });
+        }
+
+        /* ============================================================
+         * Временные выставки
+         * ============================================================ */
+        function tempTopCardHtml(item, idx) {
+            const reverse = idx % 2 === 1;
+            const orgUrl = safeUrl(item.organization_url);
+            const mapUrl = item.map_url || '';
+            const mapLabel = escapeHtml(CONTENT.permanent?.mapLinkLabel || 'На карте');
+            const ctaLabel = escapeHtml(CONTENT.temporary?.ctaLabel || 'Подробнее');
+            const dateBadge = `до ${formatTempEndDate(item.date_end)}`;
+            return `
+                <article class="grid lg:grid-cols-5 gap-6 lg:gap-10 items-center">
+                    <div class="lg:col-span-2 ${reverse ? 'lg:order-2' : ''}">
+                        ${item.image_url
+                            ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" class="w-full h-64 lg:h-80 object-cover rounded-2xl border border-stone-200">`
+                            : `<div class="w-full h-64 lg:h-80 rounded-2xl bg-stone-100 border border-stone-200"></div>`}
+                    </div>
+                    <div class="lg:col-span-3 ${reverse ? 'lg:order-1' : ''}">
+                        <div class="flex flex-wrap items-center gap-3 mb-4 text-sm">
+                            <span class="bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-medium uppercase tracking-wider">${escapeHtml(dateBadge)}</span>
+                            <span class="bg-stone-100 text-emerald-900 px-3 py-1 rounded-full text-xs font-medium">${escapeHtml(item.tag)}</span>
+                            <span class="text-gray-500">${escapeHtml(item.organization)}${item.address ? ' · ' + escapeHtml(item.address) : ''}</span>
+                        </div>
+                        <h3 class="font-display text-3xl md:text-4xl text-emerald-900 mb-4 leading-tight">${escapeHtml(item.title)}</h3>
+                        <p class="text-gray-600 leading-relaxed mb-6">${escapeHtml(item.description || '')}</p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="${orgUrl}" target="_blank" rel="noopener" class="inline-flex items-center bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium px-6 py-3 rounded-full transition-colors">${ctaLabel}</a>
+                            ${mapUrl
+                                ? `<a href="${safeUrl(mapUrl)}" target="_blank" rel="noopener" class="text-emerald-800 hover:text-emerald-700 text-sm font-medium inline-flex items-center gap-1">
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                        ${mapLabel}
+                                   </a>`
+                                : ''}
+                        </div>
+                    </div>
+                </article>`;
+        }
+
+        function tempListItemHtml(item) {
+            const orgUrl = safeUrl(item.organization_url);
+            const mapLabel = escapeHtml(CONTENT.permanent?.mapLinkLabel || 'На карте');
+            return `
+                <a href="${orgUrl}" target="_blank" rel="noopener" class="block px-6 py-5 lg:px-8 lg:py-5 hover:bg-white transition-colors group">
+                    <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+                        <div class="md:w-32 shrink-0">
+                            <span class="inline-block bg-orange-500 text-white text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-full">до ${escapeHtml(formatTempEndDate(item.date_end))}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-display text-lg md:text-xl text-emerald-900 leading-tight group-hover:text-emerald-700 mb-1">${escapeHtml(item.title)}</h3>
+                            <p class="text-sm text-gray-500 truncate">${escapeHtml(item.organization)}${item.address ? ' · ' + escapeHtml(item.address) : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="bg-emerald-800/10 text-emerald-800 text-xs font-medium px-3 py-1 rounded-full whitespace-nowrap">${escapeHtml(item.tag)}</span>
+                            ${item.map_url
+                                ? `<a href="${safeUrl(item.map_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-xs text-emerald-800 hover:text-emerald-700 whitespace-nowrap">${mapLabel}</a>`
+                                : ''}
+                            <svg class="h-5 w-5 text-gray-400 group-hover:text-emerald-800 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </div>
+                    </div>
+                </a>`;
+        }
+
+        function formatTempEndDate(iso) {
+            // iso = YYYY-MM-DD → "12 мая"
+            const d = new Date(iso);
+            return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+        }
+
+        function renderTemporary() {
+            const loadingEl = document.getElementById('temporaryLoading');
+            const errorEl   = document.getElementById('temporaryError');
+            const topEl     = document.getElementById('temporaryTop');
+            const allEl     = document.getElementById('temporaryAll');
+
+            loadingEl.classList.add('hidden');
+
+            if (!Array.isArray(allTemporary)) {
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            const featured = allTemporary.filter(x => x.is_top).slice(0, 3);
+            topEl.innerHTML = featured.length
+                ? featured.map((x, i) => tempTopCardHtml(x, i)).join('')
+                : `<div class="text-center text-gray-500 py-12">${escapeHtml(CONTENT.temporary?.emptyTopText || '')}</div>`;
+            allEl.innerHTML = allTemporary.length
+                ? allTemporary.map(tempListItemHtml).join('')
+                : `<div class="text-center text-gray-500 py-12">${escapeHtml(CONTENT.temporary?.emptyAllText || '')}</div>`;
+
+            topEl.classList.remove('hidden');
+            updateTemporaryCount('top');
+        }
+
+        function updateTemporaryCount(mode) {
+            const countEl = document.getElementById('temporaryCount');
+            if (!countEl) return;
+            const total = allTemporary.length;
+            const top = allTemporary.filter(e => e.is_top).length;
+            const tpl = mode === 'top'
+                ? (CONTENT.temporary?.topShownTemplate || '{top}/{total}')
+                : (CONTENT.temporary?.allShownTemplate || '{total}');
+            countEl.textContent = tpl.replace('{top}', top).replace('{total}', total);
+        }
+
+        function setupTemporaryToggle() {
+            const topEl = document.getElementById('temporaryTop');
+            const allEl = document.getElementById('temporaryAll');
+            document.querySelectorAll('.temporary-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.temporaryMode;
+                    document.querySelectorAll('.temporary-mode-btn').forEach(b => {
+                        const active = b.dataset.temporaryMode === mode;
+                        b.classList.toggle('bg-emerald-800', active);
+                        b.classList.toggle('text-white', active);
+                        b.classList.toggle('text-gray-600', !active);
+                        b.classList.toggle('hover:text-emerald-900', !active);
+                    });
+                    topEl.classList.toggle('hidden', mode !== 'top');
+                    allEl.classList.toggle('hidden', mode !== 'all');
+                    updateTemporaryCount(mode);
+                });
+            });
+        }
+
+        /* ============================================================
+         * Мобильное меню
+         * ============================================================ */
+        function setupMobileMenu() {
+            const btn = document.getElementById('mobileMenuBtn');
+            const menu = document.getElementById('mobileMenu');
+            if (!btn || !menu) return;
+            btn.addEventListener('click', () => {
+                menu.classList.toggle('hidden');
+                menu.classList.toggle('flex');
+            });
+            menu.addEventListener('click', e => {
+                if (e.target.tagName === 'A') {
+                    menu.classList.add('hidden');
+                    menu.classList.remove('flex');
+                }
+            });
+        }
+
+        /* ============================================================
+         * Карусель экскурсий + календарь
+         * ============================================================ */
+        function renderTours(items) {
+            const track = document.getElementById('toursTrack');
+            const loading = document.getElementById('toursLoading');
+            const empty = document.getElementById('toursEmpty');
+            const tCfg = CONTENT.tours || {};
+            const categoryLabel = escapeHtml(tCfg.categoryLabel || 'Авторская экскурсия');
+            const ctaLabel = escapeHtml(tCfg.ctaLabel || 'Записаться');
+            const bookHref = safeUrl(tCfg.bookHref || '#contact');
+            const priceTpl = tCfg.priceFromTemplate || 'от {price} ₽';
+
+            if (!items.length) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            const html = items.map(item => {
+                const paragraphs = (item.description || '')
+                    .split(/\n\s*\n/)
+                    .map(p => `<p class="text-gray-600 leading-relaxed mb-4">${escapeHtml(p.trim())}</p>`)
+                    .join('');
+                const img = item.image_url || '/images/tour-1.svg';
+                const title = escapeHtml(item.title || '');
+                const date = formatCardDate(item.date);
+                const priceLabel = item.price_from
+                    ? `<span class="text-emerald-900 font-semibold">${escapeHtml(priceTpl.replace('{price}', String(item.price_from).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')))}</span>`
+                    : '<span></span>';
+                return `
+                    <article class="tour-card group bg-white rounded-2xl overflow-hidden border border-stone-200 hover:shadow-xl transition-all duration-300 flex flex-col snap-start shrink-0 w-[85%] sm:w-[60%] md:w-[calc(50%-12px)] lg:w-[calc(33.333%-22px)]">
+                        <div class="relative h-64 overflow-hidden bg-stone-100">
+                            <img src="${escapeHtml(img)}" alt="${title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                            <span class="absolute top-4 left-4 bg-stone-50/95 backdrop-blur text-emerald-900 text-xs font-medium px-3 py-1.5 rounded-full">${categoryLabel}</span>
+                        </div>
+                        <div class="p-8 flex flex-col flex-1">
+                            <div class="flex items-center gap-2 text-sm text-gray-500 mb-3">
+                                <svg class="h-4 w-4 text-emerald-800" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                ${date}
+                            </div>
+                            <h3 class="font-display text-2xl text-emerald-900 mb-4 leading-tight">${title}</h3>
+                            ${paragraphs}
+                            <div class="flex items-center justify-between mt-auto pt-4 border-t border-stone-200">
+                                ${priceLabel}
+                                <a href="${bookHref}" target="_blank" rel="noopener" class="bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium px-5 py-2.5 rounded-full transition-colors">${ctaLabel}</a>
+                            </div>
+                        </div>
+                    </article>`;
+            }).join('');
+            loading.insertAdjacentHTML('beforebegin', html);
+            initCarousel();
+        }
+
+        function initCarousel() {
+            const track = document.getElementById('toursTrack');
+            const dotsEl = document.getElementById('toursDots');
+            const prevBtn = document.getElementById('toursPrev');
+            const nextBtn = document.getElementById('toursNext');
+            const cards = track.querySelectorAll('.tour-card');
+            if (!cards.length) return;
+
+            const getStep = () => cards.length < 2
+                ? track.clientWidth
+                : cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
+
+            prevBtn.addEventListener('click', () => track.scrollBy({ left: -getStep(), behavior: 'smooth' }));
+            nextBtn.addEventListener('click', () => track.scrollBy({ left:  getStep(), behavior: 'smooth' }));
+
+            cards.forEach((_, i) => {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'tour-dot' + (i === 0 ? ' is-active' : '');
+                dot.setAttribute('aria-label', `Перейти к экскурсии ${i + 1}`);
+                dot.addEventListener('click', () => cards[i].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }));
+                dotsEl.appendChild(dot);
+            });
+            const dotEls = dotsEl.querySelectorAll('.tour-dot');
+            track.addEventListener('scroll', () => {
+                const idx = Math.round(track.scrollLeft / (getStep() || 1));
+                dotEls.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+            });
+        }
+
+        function isSameDay(a, b) {
+            return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+        }
+        function dateInRange(d, startStr, endStr) {
+            const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+            const s = new Date(startStr).setHours(0,0,0,0);
+            const e = new Date(endStr).setHours(0,0,0,0);
+            return day >= s && day <= e;
+        }
+        function getCalendarEventsForDate(date) {
+            const result = [];
+            allExcursions.forEach(ex => {
+                if (isSameDay(new Date(ex.date), date)) {
+                    result.push({ title: ex.title, color: COLOR_EXCURSION, href: CONTENT.tours?.bookHref || '#contact' });
+                }
+            });
+            allTemporary.forEach(ev => {
+                if (dateInRange(date, ev.date_start, ev.date_end)) {
+                    result.push({ title: ev.title, color: COLOR_TEMPORARY, href: ev.organization_url || '#' });
+                }
+            });
+            return result;
+        }
+
+        function renderCalendar() {
+            const calendarTitle = document.getElementById('calendarTitle');
+            const gridEl = document.getElementById('calendarGrid');
+            const todayLabel = escapeHtml(CONTENT.tours?.todayLabel || 'сегодня');
+            calendarTitle.textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+            const firstDay = new Date(viewYear, viewMonth, 1);
+            const lastDay = new Date(viewYear, viewMonth + 1, 0);
+            const startWeekday = (firstDay.getDay() + 6) % 7;
+            const daysInMonth = lastDay.getDate();
+            const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+            const todayKey = new Date().toDateString();
+            let html = '';
+            for (let i = 0; i < totalCells; i++) {
+                const dayNumber = i - startWeekday + 1;
+                const inMonth = dayNumber >= 1 && dayNumber <= daysInMonth;
+                if (!inMonth) {
+                    html += `<div class="min-h-[80px] md:min-h-[110px] rounded-lg bg-stone-50/60"></div>`;
+                    continue;
+                }
+                const cellDate = new Date(viewYear, viewMonth, dayNumber);
+                const isToday = cellDate.toDateString() === todayKey;
+                const events = getCalendarEventsForDate(cellDate);
+                const eventBadges = events.map(ev => {
+                    const t = escapeHtml(ev.title);
+                    return `<a href="${safeUrl(ev.href)}" target="_blank" rel="noopener" title="${t}" class="block ${ev.color} text-[10px] md:text-xs px-1.5 py-0.5 md:px-2 md:py-1 rounded truncate hover:opacity-90 transition-opacity">${t}</a>`;
+                }).join('');
+                const mobileDots = events.length > 0
+                    ? `<div class="flex justify-center gap-0.5 mt-1 md:hidden">${events.map(ev =>
+                        `<span class="w-1.5 h-1.5 rounded-full ${ev.color.split(' ')[0]}"></span>`).join('')}</div>` : '';
+                html += `
+                    <div class="min-h-[80px] md:min-h-[110px] rounded-lg p-1.5 md:p-2 border ${isToday ? 'border-emerald-800 bg-emerald-800/5' : 'border-stone-200 bg-white hover:bg-stone-50'} transition-colors flex flex-col">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm md:text-base font-medium ${isToday ? 'text-emerald-800' : 'text-gray-700'}">${dayNumber}</span>
+                            ${isToday ? `<span class="text-[9px] uppercase tracking-wider text-emerald-800 hidden md:inline">${todayLabel}</span>` : ''}
+                        </div>
+                        <div class="hidden md:flex flex-col gap-1">${eventBadges}</div>
+                        ${mobileDots}
+                    </div>`;
+            }
+            gridEl.innerHTML = html;
+        }
+
+        function setupCalendarNav() {
+            document.getElementById('weekdays').innerHTML = WEEKDAYS.map(d =>
+                `<div class="text-center text-xs font-semibold uppercase tracking-wider text-gray-500 py-2">${d}</div>`
+            ).join('');
+            document.getElementById('prevMonth').addEventListener('click', () => {
+                viewMonth--;
+                if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+                renderCalendar();
+            });
+            document.getElementById('nextMonth').addEventListener('click', () => {
+                viewMonth++;
+                if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+                renderCalendar();
+            });
+        }
+
+        async function loadAndRenderExcursions() {
+            const loading = document.getElementById('toursLoading');
+            const errorEl = document.getElementById('toursError');
+            const data = await fetchJson(EXC_URL, null);
+            if (data === null) {
+                loading.classList.add('hidden');
+                errorEl.classList.remove('hidden');
+                renderCalendar();
+                return;
+            }
+            allExcursions = data;
+            loading.classList.add('hidden');
+            renderTours(allExcursions);
+            renderCalendar();
+        }
+
+        /* ============================================================
+         * Точка входа
+         * ============================================================ */
+        async function boot() {
+            const content = await fetchJson(CONTENT_URL, {});
+            CONTENT = content || {};
+            applyContent(CONTENT);
+            setupMobileMenu();
+            setupPermanentToggle();
+            setupTemporaryToggle();
+            setupCalendarNav();
+
+            // Параллельно: постоянные + временные + экскурсии
+            const [permData, tempData] = await Promise.all([
+                fetchJson(PERM_URL, null),
+                fetchJson(TEMP_URL, null),
+            ]);
+            allPermanent = Array.isArray(permData) ? permData : [];
+            allTemporary = Array.isArray(tempData) ? tempData : [];
+            renderPermanent();
+            renderTemporary();
+            await loadAndRenderExcursions();
+        }
+        boot();
+    </script>
+
+</body>
+</html>

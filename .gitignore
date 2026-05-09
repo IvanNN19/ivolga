@@ -1,0 +1,18 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+data/*.db
+data/*.db-*
+
+# Защита секретов: всё в secrets/, кроме *.example.*
+secrets/*
+!secrets/*.example.*
+
+.streamlit/
+
+# Пользовательские загрузки (фото из админки) — это контент, не код
+uploads/*
+!uploads/.gitkeep

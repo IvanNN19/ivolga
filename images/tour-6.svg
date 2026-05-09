@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fafaf9"/>
+      <stop offset="100%" stop-color="#f5f5f4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect x="24" y="24" width="752" height="552" fill="none" stroke="#9f1239" stroke-width="2" stroke-dasharray="6 8" rx="20" opacity="0.35"/>
+  <g opacity="0.18" fill="#9f1239">
+    <circle cx="620" cy="180" r="70"/>
+    <path d="M 0 470 L 180 310 L 340 410 L 520 270 L 700 390 L 800 350 L 800 600 L 0 600 Z"/>
+    <rect x="80" y="370" width="60" height="100" rx="4"/>
+    <rect x="160" y="340" width="50" height="130" rx="4"/>
+    <rect x="230" y="380" width="70" height="90" rx="4"/>
+  </g>
+  <g font-family="Inter, system-ui, sans-serif" text-anchor="middle">
+    <text x="400" y="295" font-size="36" font-weight="600" fill="#1c1917">tour-6.jpg</text>
+    <text x="400" y="335" font-size="18" fill="#57534e">Шагал: разбор выставки</text>
+    <text x="400" y="565" font-size="13" fill="#a8a29e" letter-spacing="2">PLACEHOLDER · ЗАМЕНИТЕ ФАЙЛ</text>
+  </g>
+</svg>
