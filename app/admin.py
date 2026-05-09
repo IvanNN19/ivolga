@@ -31,8 +31,8 @@ from app import db, gcal
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT_PATH = ROOT / "static" / "content.json"
-UPLOADS_DIR = ROOT / "uploads"
-UPLOADS_DIR.mkdir(exist_ok=True)
+UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(ROOT / "uploads")))
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 ADMIN_LOGIN = os.getenv("ADMIN_LOGIN", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "ivolga")

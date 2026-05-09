@@ -1,0 +1,40 @@
+# Fly.io конфиг для проекта «Иволга»
+#
+# Деплой:
+#   flyctl launch --no-deploy --copy-config --name ivolga-demo
+#   flyctl volumes create ivolga_data --size 3 --region fra
+#   flyctl secrets set ADMIN_LOGIN=admin ADMIN_PASSWORD=YOUR_STRONG_PASS
+#   flyctl deploy
+#
+# Лендинг:  https://ivolga-demo.fly.dev/
+# Админка:  https://ivolga-demo.fly.dev/admin/
+
+app = "ivolga-demo"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile.fly"
+
+[env]
+  DB_PATH = "/app/persist/ivalga.db"
+  UPLOADS_DIR = "/app/persist/uploads"
+  GOOGLE_CREDENTIALS_PATH = "/app/secrets/credentials.json"
+  AUTO_SEED = "1"           # на пустой БД при старте налить демо-данные
+
+# Один volume на и БД, и uploads — обе ветки лежат внутри /app/persist.
+[mounts]
+  source = "ivolga_data"
+  destination = "/app/persist"
+  initial_size = "3"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+  cpus = 1

@@ -13,6 +13,7 @@ FastAPI-бэкенд проекта «Иволга».
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -24,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from app import db
 
 ROOT = Path(__file__).resolve().parent.parent
+UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(ROOT / "uploads")))
 
 app = FastAPI(title="Ivolga API", version="0.2.0")
 
@@ -38,6 +40,18 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup() -> None:
     db.init_db()
+    # На прод-окружении (Fly.io и т.п.) при первом запуске БД пустая —
+    # сидим демо-данные, чтобы заказчик сразу увидел работающий сайт.
+    if os.getenv("AUTO_SEED") == "1" and not db.list_excursions() and not db.list_permanent():
+        try:
+            from scripts.init_db import seed_excursions, seed_permanent, seed_temporary
+            seed_excursions()
+            seed_permanent()
+            seed_temporary()
+        except Exception as e:
+            # Не валим запуск из-за ошибки в seed — просто логируем
+            import logging
+            logging.getLogger(__name__).warning("Auto-seed failed: %s", e)
 
 
 # -------- API --------
@@ -75,10 +89,9 @@ static_dir = ROOT / "static"
 static_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-# Загруженные через админку фотографии
-uploads_dir = ROOT / "uploads"
-uploads_dir.mkdir(exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+# Загруженные через админку фотографии. Путь конфигурируется через UPLOADS_DIR.
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 
 @app.get("/")

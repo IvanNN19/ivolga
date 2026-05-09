@@ -1,0 +1,41 @@
+# =====================================================================
+# Образ для Fly.io: один контейнер, три процесса (nginx + uvicorn + streamlit).
+# Маршрутизация — через nginx на :8080 (см. deploy/nginx.conf).
+# =====================================================================
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Системные зависимости: nginx + supervisord
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        nginx \
+        supervisor \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm /etc/nginx/sites-enabled/default || true
+
+WORKDIR /app
+
+# Зависимости отдельным слоем (кэшируются)
+COPY requirements.txt ./
+RUN pip install --upgrade pip && pip install -r requirements.txt
+
+# Код проекта
+COPY . .
+
+# Конфиги для nginx и supervisord
+COPY deploy/nginx.conf       /etc/nginx/nginx.conf
+COPY deploy/supervisord.conf /etc/supervisor/conf.d/ivalga.conf
+
+# Папки под volume (на Fly.io будут смонтированы поверх)
+RUN mkdir -p /app/data /app/uploads /app/secrets
+
+# Точки монтирования и публичный порт nginx
+VOLUME ["/app/data", "/app/uploads"]
+EXPOSE 8080
+
+CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]
