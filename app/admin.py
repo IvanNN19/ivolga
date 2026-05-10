@@ -286,10 +286,83 @@ def section_permanent() -> None:
 
 # =================== Раздел: Временные ===================
 
+DATE_KIND_OPTIONS = {
+    "single":   "Один день",
+    "multiple": "Несколько отдельных дней",
+    "range":    "Диапазон (с… по…)",
+}
+
+
+def _temp_date_widgets(editing: Optional[dict]) -> tuple[str, list[str]]:
+    """
+    Рендерит виджеты выбора дат для temporary.
+    Возвращает (date_kind, sorted_unique_dates_iso).
+    """
+    current_kind = (editing or {}).get("date_kind") or "range"
+    if current_kind not in DATE_KIND_OPTIONS:
+        current_kind = "range"
+
+    kind_keys = list(DATE_KIND_OPTIONS.keys())
+    kind_labels = list(DATE_KIND_OPTIONS.values())
+    chosen_label = st.radio(
+        "Тип дат*",
+        kind_labels,
+        index=kind_keys.index(current_kind),
+        horizontal=True,
+        key=f"temp_kind_{editing['id'] if editing else 'new'}",
+    )
+    chosen_kind = kind_keys[kind_labels.index(chosen_label)]
+
+    existing_dates: list[str] = (editing or {}).get("dates") or []
+
+    if chosen_kind == "single":
+        default = date.fromisoformat(existing_dates[0]) if existing_dates else date.today()
+        d = st.date_input("Дата*", value=default,
+                          key=f"temp_single_{editing['id'] if editing else 'new'}")
+        return "single", [d.isoformat()]
+
+    if chosen_kind == "range":
+        defaults_start = (date.fromisoformat(existing_dates[0])
+                          if existing_dates else date.today())
+        defaults_end = (date.fromisoformat(existing_dates[-1])
+                        if existing_dates else date.today() + timedelta(days=14))
+        c1, c2 = st.columns(2)
+        with c1:
+            d_start = st.date_input("Дата начала*", value=defaults_start,
+                                    key=f"temp_rstart_{editing['id'] if editing else 'new'}")
+        with c2:
+            d_end = st.date_input("Дата окончания*", value=defaults_end,
+                                  key=f"temp_rend_{editing['id'] if editing else 'new'}",
+                                  help="После этой даты событие исчезает из ленты.")
+        return "range", [d_start.isoformat(), d_end.isoformat()]
+
+    # multiple — текстовое поле, по одной дате на строке
+    placeholder = "2026-05-20\n2026-05-25\n2026-06-01"
+    default_text = "\n".join(existing_dates) or ""
+    raw = st.text_area(
+        "Даты* (по одной в строке, формат YYYY-MM-DD)",
+        value=default_text, height=120, placeholder=placeholder,
+        key=f"temp_multi_{editing['id'] if editing else 'new'}",
+    )
+    parsed: list[str] = []
+    bad: list[str] = []
+    for line in raw.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            parsed.append(date.fromisoformat(s).isoformat())
+        except ValueError:
+            bad.append(s)
+    if bad:
+        st.warning(f"Не распознаны как даты: {', '.join(bad)}")
+    return "multiple", parsed
+
+
 def section_temporary() -> None:
     st.header("Временные выставки и события")
-    st.caption("Сезонные проекты. После date_end автоматически пропадают с сайта. "
-               "Топ-3 (is_top=true) показывается крупными карточками.")
+    st.caption("Сезонные проекты. После последней даты автоматически пропадают с сайта. "
+               "Топ (is_top=true) показывается крупными карточками.")
 
     rows = db.list_temporary(active_only=False)
     selectable = ["+ Добавить новое"] + [
@@ -300,6 +373,10 @@ def section_temporary() -> None:
     editing: Optional[dict] = None
     if not choice.startswith("+"):
         editing = rows[selectable.index(choice) - 1]
+
+    # ----- Виджеты дат рисуем ВНЕ st.form, чтобы radio мог переключаться без submit -----
+    st.markdown("### Даты события")
+    date_kind, dates_iso = _temp_date_widgets(editing)
 
     with st.form("temporary_form"):
         c1, c2 = st.columns(2)
@@ -326,25 +403,12 @@ def section_temporary() -> None:
 
         description = st.text_area(
             "Описание", value=editing["description"] if editing else "", height=140,
-            help="Показывается в крупных карточках Топ-3.",
+            help="Показывается в крупных карточках топа.",
         )
         poster_url = st.text_input(
             "Ссылка на афишу (страница события)",
             value=editing["poster_url"] if editing else "",
         )
-
-        c3, c4 = st.columns(2)
-        with c3:
-            d_start = st.date_input(
-                "Дата начала*",
-                value=date.fromisoformat(editing["date_start"]) if editing else date.today(),
-            )
-        with c4:
-            d_end = st.date_input(
-                "Дата окончания*",
-                value=date.fromisoformat(editing["date_end"]) if editing else date.today() + timedelta(days=14),
-                help="После этой даты событие исчезает из ленты автоматически.",
-            )
 
         image_url = image_input(
             "Фото события",
@@ -352,17 +416,29 @@ def section_temporary() -> None:
             key_prefix=f"temp_img_{editing['id'] if editing else 'new'}",
         )
 
-        is_top = st.checkbox(
-            "Топ-3 (показать крупной карточкой на главной)",
-            value=bool(editing["is_top"]) if editing else False,
-        )
-        sync_gcal = st.checkbox("Создать/обновить событие в Google Calendar", value=True)
+        c3, c4, c5 = st.columns(3)
+        with c3:
+            is_top = st.checkbox(
+                "Топ — крупной карточкой",
+                value=bool(editing["is_top"]) if editing else False,
+            )
+        with c4:
+            show_in_calendar = st.checkbox(
+                "Показывать на календаре",
+                value=bool(editing.get("show_in_calendar", 1)) if editing else True,
+                help="Если снять — событие будет в ленте и в Google Calendar, но не "
+                     "будет рисоваться плашкой в месячной сетке экскурсий.",
+            )
+        with c5:
+            sync_gcal = st.checkbox("Синк с Google Calendar", value=True)
 
         action_label = "Сохранить изменения" if editing else "Добавить событие"
         if st.form_submit_button(action_label, type="primary"):
             if not title.strip() or not organization.strip():
                 st.error("Название и организация обязательны.")
-            elif d_end < d_start:
+            elif not dates_iso:
+                st.error("Укажите хотя бы одну дату.")
+            elif date_kind == "range" and len(dates_iso) >= 2 and dates_iso[1] < dates_iso[0]:
                 st.error("Дата окончания не может быть раньше даты начала.")
             else:
                 payload = dict(
@@ -375,8 +451,9 @@ def section_temporary() -> None:
                     image_url=image_url,
                     tag=tag,
                     description=description.strip(),
-                    date_start=d_start.isoformat(),
-                    date_end=d_end.isoformat(),
+                    dates=dates_iso,
+                    date_kind=date_kind,
+                    show_in_calendar=1 if show_in_calendar else 0,
                     is_top=1 if is_top else 0,
                 )
                 if editing:
@@ -390,10 +467,11 @@ def section_temporary() -> None:
                 if sync_gcal:
                     if old_event:
                         gcal.delete_event(old_event)
+                    # Для GCal используем первую дату как точку события
                     new_event = gcal.create_event(
                         title=f"[{tag}] {title.strip()}",
                         description=description.strip(),
-                        date_iso=f"{d_start.isoformat()}T12:00:00",
+                        date_iso=f"{dates_iso[0]}T12:00:00",
                     )
                     db.update_temporary_gcal(item_id, new_event)
                     if new_event:

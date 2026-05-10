@@ -272,7 +272,20 @@ def seed_permanent() -> int:
 def seed_temporary() -> int:
     items = seed_temporary_dates()
     for item in items:
-        db.add_temporary(**{**item, "gcal_event_id": None})
+        # Из старого формата seed (date_start/date_end) → новый (dates + date_kind)
+        ds = item.pop("date_start")
+        de = item.pop("date_end")
+        if ds == de:
+            kind, dates = "single", [ds]
+        else:
+            kind, dates = "range", [ds, de]
+        db.add_temporary(
+            **item,
+            dates=dates,
+            date_kind=kind,
+            show_in_calendar=1,
+            gcal_event_id=None,
+        )
     return len(items)
 
 

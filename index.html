@@ -254,10 +254,9 @@
                 <div id="weekdays" class="grid grid-cols-7 gap-1 md:gap-2 mb-2"></div>
                 <div id="calendarGrid" class="grid grid-cols-7 gap-1 md:gap-2"></div>
 
-                <div class="mt-8 pt-6 border-t border-stone-200 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-gray-600">
+                <div class="mt-8 pt-6 border-t border-stone-200 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-gray-600">
                     <span data-content="tours.calendarLegendLabel" class="font-medium"></span>
-                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-rose-700"></span><span data-content="tours.calendarLegendItem"></span></div>
-                    <span data-content-html="tours.calendarLegendSourceHtml" class="text-gray-400"></span>
+                    <div id="calendarLegend" class="flex flex-wrap items-center gap-x-5 gap-y-2"></div>
                 </div>
             </div>
 
@@ -382,8 +381,19 @@
         const TEMP_URL     = '/api/temporary';
         const EXC_URL      = '/api/excursions';
 
-        const COLOR_EXCURSION = 'bg-rose-700 text-white';   // Авторская экскурсия
-        const COLOR_TEMPORARY = 'bg-orange-500 text-white'; // Любое временное событие
+        const COLOR_EXCURSION = 'bg-rose-700 text-white';   // Авторская экскурсия (наши)
+
+        // Цветовое разделение тегов на календаре. Каждый тег — свой цвет,
+        // авторская экскурсия — отдельный (rose-700). Список синхронизирован с БД (TEMPORARY_TAGS).
+        const TAG_COLORS = {
+            'Выставка':   'bg-orange-500 text-white',
+            'Спектакль':  'bg-purple-700 text-white',
+            'Лекция':     'bg-amber-600 text-white',
+            'Экскурсия':  'bg-sky-700 text-white',
+            'Кино':       'bg-fuchsia-700 text-white',
+            'Интересное': 'bg-emerald-700 text-white',
+        };
+        const COLOR_TEMPORARY_FALLBACK = 'bg-stone-500 text-white';
 
         const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
         const SHORT_MONTHS = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
@@ -492,6 +502,24 @@
             const headerLogo = document.getElementById('headerLogo');
             if (headerLogo && c.header?.logoImage) headerLogo.setAttribute('src', c.header.logoImage);
             if (headerLogo && c.header?.logoTitle) headerLogo.setAttribute('alt', c.header.logoTitle);
+
+            renderCalendarLegend(c);
+        }
+
+        function renderCalendarLegend(c) {
+            const el = document.getElementById('calendarLegend');
+            if (!el) return;
+            const authorLabel = escapeHtml(c.tours?.calendarLegendExcursion || 'Авторская экскурсия');
+            const items = [
+                // Авторская экскурсия — первой, отдельным цветом
+                { color: COLOR_EXCURSION.split(' ')[0], label: authorLabel },
+                ...Object.entries(TAG_COLORS).map(([tag, cls]) => ({
+                    color: cls.split(' ')[0], label: tag,
+                })),
+            ];
+            el.innerHTML = items.map(it =>
+                `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm ${it.color}"></span>${it.label}</div>`
+            ).join('');
         }
 
         function renderHeaderNav(target, header) {
@@ -645,7 +673,7 @@
             const mapUrl = item.map_url || '';
             const mapLabel = escapeHtml(CONTENT.permanent?.mapLinkLabel || 'На карте');
             const ctaLabel = escapeHtml(CONTENT.temporary?.ctaLabel || 'Подробнее');
-            const dateBadge = `до ${formatTempEndDate(item.date_end)}`;
+            const dateBadge = formatTempDates(item);
             return `
                 <article class="grid lg:grid-cols-5 gap-6 lg:gap-10 items-center">
                     <div class="lg:col-span-2 ${reverse ? 'lg:order-2' : ''}">
@@ -681,7 +709,7 @@
                 <a href="${orgUrl}" target="_blank" rel="noopener" class="block px-6 py-5 lg:px-8 lg:py-5 hover:bg-white transition-colors group">
                     <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
                         <div class="md:w-32 shrink-0">
-                            <span class="inline-block bg-orange-500 text-white text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-full">до ${escapeHtml(formatTempEndDate(item.date_end))}</span>
+                            <span class="inline-block bg-orange-500 text-white text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-full">${escapeHtml(formatTempDates(item))}</span>
                         </div>
                         <div class="flex-1 min-w-0">
                             <h3 class="font-display text-lg md:text-xl text-emerald-900 leading-tight group-hover:text-emerald-700 mb-1">${escapeHtml(item.title)}</h3>
@@ -702,6 +730,26 @@
             // iso = YYYY-MM-DD → "12 мая"
             const d = new Date(iso);
             return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+        }
+
+        // Универсальная подпись с датами для бейджа на карточке временного события.
+        // single → "20 мая"
+        // range  → "до 20 мая"   (а если start==end → как single)
+        // multiple → "20 мая, 25 мая, 1 июн" / "5 дат с 12 мая"
+        function formatTempDates(item) {
+            const dates = Array.isArray(item.dates) ? item.dates : [];
+            const kind = item.date_kind || 'range';
+            if (!dates.length) return '';
+            if (kind === 'single') return formatTempEndDate(dates[0]);
+            if (kind === 'range') {
+                const start = dates[0], end = dates[dates.length - 1];
+                if (start === end) return formatTempEndDate(end);
+                return `до ${formatTempEndDate(end)}`;
+            }
+            // multiple
+            if (dates.length === 1) return formatTempEndDate(dates[0]);
+            if (dates.length <= 3) return dates.map(formatTempEndDate).join(', ');
+            return `${dates.length} дат с ${formatTempEndDate(dates[0])}`;
         }
 
         function renderTemporary() {
@@ -870,6 +918,10 @@
             const e = new Date(endStr).setHours(0,0,0,0);
             return day >= s && day <= e;
         }
+        function isoForDate(d) {
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+
         function getCalendarEventsForDate(date) {
             const result = [];
             allExcursions.forEach(ex => {
@@ -877,9 +929,24 @@
                     result.push({ title: ex.title, color: COLOR_EXCURSION, href: CONTENT.tours?.bookHref || '#contact' });
                 }
             });
+            const cellIso = isoForDate(date);
             allTemporary.forEach(ev => {
-                if (dateInRange(date, ev.date_start, ev.date_end)) {
-                    result.push({ title: ev.title, color: COLOR_TEMPORARY, href: ev.organization_url || '#' });
+                if (!ev.show_in_calendar) return;
+                const dates = Array.isArray(ev.dates) ? ev.dates : [];
+                if (!dates.length) return;
+                let match = false;
+                if (ev.date_kind === 'range' && dates.length >= 2) {
+                    match = dateInRange(date, dates[0], dates[dates.length - 1]);
+                } else {
+                    // single или multiple — точное совпадение с одной из дат
+                    match = dates.includes(cellIso);
+                }
+                if (match) {
+                    result.push({
+                        title: ev.title,
+                        color: TAG_COLORS[ev.tag] || COLOR_TEMPORARY_FALLBACK,
+                        href: ev.organization_url || '#',
+                    });
                 }
             });
             return result;
